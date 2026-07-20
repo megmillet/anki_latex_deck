@@ -1,6 +1,6 @@
 # LaTeX to Anki Deck
 
-Convert theorem-like LaTeX environments into an Anki `.apkg` deck.
+Convert theorem-like LaTeX environments into an Anki `.apkg` deck, based on my personal LaTeX preamble settings.
 
 ## Supported Environments
 
