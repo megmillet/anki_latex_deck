@@ -205,6 +205,8 @@ def latex_body_to_html(body, macros):
     def convert_list_items(match):
         tag = match.group(1)          # 'ul' or 'ol'
         inner = match.group(2)
+        if r'\item' not in inner:
+            return match.group(0)
         pieces = re.split(r'\\item\b', inner)
         items = [p.strip() for p in pieces if p.strip()]
         lis = ''.join(f'<li>{p}</li>' for p in items)
@@ -234,8 +236,8 @@ def latex_body_to_html(body, macros):
 def extract_environments(text):
     """Return a list of dicts: {env, title, body, section, subsection}."""
     envs = list(ENV_CONFIG.keys())
-    env_pattern = re.compile(
-        r'\\begin\{(' + '|'.join(envs) + r')\}(\[(.*?)\])?(.*?)\\end\{\1\}',
+    begin_pattern = re.compile(
+        r'\\begin\{(' + '|'.join(envs) + r')\}(?:\[(.*?)\])?',
         re.DOTALL,
     )
     section_pattern = re.compile(
@@ -256,10 +258,19 @@ def extract_environments(text):
         return section, subsection
 
     results = []
-    for m in env_pattern.finditer(text):
+    pos = 0
+    while True:
+        m = begin_pattern.search(text, pos)
+        if not m:
+            break
         env = m.group(1)
-        title = (m.group(3) or '').strip()
-        body = m.group(4)
+        title = (m.group(2) or '').strip()
+        end_token = r'\\end\{' + env + r'\}'
+        end_match = re.search(end_token, text[m.end():], re.DOTALL)
+        if not end_match:
+            pos = m.end()
+            continue
+        body = text[m.end():m.end() + end_match.start()]
         section, subsection = context_at(m.start())
         results.append({
             'env': env,
@@ -268,6 +279,7 @@ def extract_environments(text):
             'section': section,
             'subsection': subsection,
         })
+        pos = m.end() + end_match.end()
     return results
 
 
@@ -379,7 +391,6 @@ def main():
         text = f.read()
 
     macros = parse_newcommands(text)
-
     envs_data = extract_environments(text)
     if not envs_data:
         print('No definition/theorem/proposition/lemma/corollary '
